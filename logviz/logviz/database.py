@@ -280,7 +280,8 @@ class Database:
         conn = cls.get_connection()
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT * FROM events WHERE run_id = ? AND sample_id = ? AND event_type = 'sampling'",  # noqa: E501
+            "SELECT * FROM events WHERE run_id = ? AND sample_id = ? "
+            "AND event_type = 'sampling' ORDER BY event_id",
             (run_id, sample_id),
         )
         rows = cursor.fetchall()
