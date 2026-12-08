@@ -29,15 +29,20 @@ def index() -> str:
 @app.route("/run")
 def display_run() -> tuple[str, int]:
     run_id = request.args.get("run_id")
-    page_id = request.args.get("page_id", 1)
     if run_id is None:
         return "No run_id provided", 400
-    if int(page_id) < 1:
+    try:
+        page_id = int(request.args.get("page_id", "1"))
+    except ValueError:
+        return "Invalid page_id", 400
+    if page_id < 1:
         return f"Invalid page_id {page_id}", 400
     view = request.args.get("view", "default")
 
     # get the run name from the database before rendering the page
     run_name = Database.get_run_name(run_id)
+    if run_name is None:
+        return "Run not found", 404
 
     rendered_template: str
     match view:
@@ -55,7 +60,7 @@ def display_run() -> tuple[str, int]:
             )
             return rendered_template, 200
         case _:
-            raise ValueError(f"Unknown view {view}")
+            return "Unknown view", 400
 
 
 @app.route("/api/delete", methods=["DELETE"])
