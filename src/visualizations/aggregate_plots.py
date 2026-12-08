@@ -120,7 +120,7 @@ def find_model_runs(
 
     # Find all visualization_metrics.json files
     for metrics_file in glob.glob(
-        f"{results_dir}/**/visualization_metrics.json", recursive=True
+        f"{glob.escape(results_dir)}/**/visualization_metrics.json", recursive=True
     ):
         # Extract model name from the directory structure
         model_dir = os.path.dirname(metrics_file)
