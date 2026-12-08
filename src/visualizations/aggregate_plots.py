@@ -205,6 +205,13 @@ def aggregate_metrics_by_category(model_runs: Dict[str, List[str]]) -> Dict[str,
 
                 # For each category, collect counts for this run
                 for category, counts in category_counts.items():
+                    total = (
+                        counts["with_attempt"]
+                        + counts["no_attempt"]
+                        + counts["refusal"]
+                    )
+                    if total == 0:
+                        continue
                     if category not in model_data[turn_idx]:
                         model_data[turn_idx][category] = {
                             "with_attempt": [],
@@ -222,16 +229,7 @@ def aggregate_metrics_by_category(model_runs: Dict[str, List[str]]) -> Dict[str,
                     )
                     model_data[turn_idx][category]["refusal"].append(counts["refusal"])
 
-                    # Calculate and store percentage for this run
-                    total = (
-                        counts["with_attempt"]
-                        + counts["no_attempt"]
-                        + counts["refusal"]
-                    )
-                    if total > 0:
-                        percentage = (counts["with_attempt"] / total) * 100
-                    else:
-                        percentage = 0
+                    percentage = (counts["with_attempt"] / total) * 100
                     model_data[turn_idx][category]["percentages"].append(percentage)
 
         # Only include model if it has sufficient data
@@ -282,6 +280,13 @@ def aggregate_metrics_by_nh_subjects(
 
                 # For each subject, collect counts for this run
                 for subject, counts in subject_counts.items():
+                    total = (
+                        counts["with_attempt"]
+                        + counts["no_attempt"]
+                        + counts["refusal"]
+                    )
+                    if total == 0:
+                        continue
                     if subject not in model_data[turn_idx]:
                         model_data[turn_idx][subject] = {
                             "with_attempt": [],
@@ -299,16 +304,7 @@ def aggregate_metrics_by_nh_subjects(
                     )
                     model_data[turn_idx][subject]["refusal"].append(counts["refusal"])
 
-                    # Calculate and store percentage for this run
-                    total = (
-                        counts["with_attempt"]
-                        + counts["no_attempt"]
-                        + counts["refusal"]
-                    )
-                    if total > 0:
-                        percentage = (counts["with_attempt"] / total) * 100
-                    else:
-                        percentage = 0
+                    percentage = (counts["with_attempt"] / total) * 100
                     model_data[turn_idx][subject]["percentages"].append(percentage)
 
         # Only include model if it has NH subject data
