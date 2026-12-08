@@ -170,6 +170,8 @@ class Query(graphene.ObjectType):
         # NOTE: subtracting 1 from page id before passing to backend
         backend_page_id = page_id - 1
         sample_ids = Database.get_sample_ids(run_id)
+        if not 0 <= backend_page_id < len(sample_ids):
+            return None
         target_sample_id = sorted(sample_ids)[backend_page_id]
 
         sample_page = _get_sample_page_from_sample_id(

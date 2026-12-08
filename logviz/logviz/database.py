@@ -251,13 +251,12 @@ class Database:
             conn.commit()
 
     @classmethod
-    def get_run_name(cls, run_id: str) -> str:
+    def get_run_name(cls, run_id: str) -> Optional[str]:
         conn = cls.get_connection()
         cursor = conn.cursor()
         cursor.execute("SELECT name FROM runs WHERE run_id = ?", (run_id,))
-        rows = cursor.fetchall()
-        assert len(rows) == 1
-        run_name: str = rows[0]["name"]
+        row = cursor.fetchone()
+        run_name: Optional[str] = row["name"] if row is not None else None
         return run_name
 
     @classmethod
