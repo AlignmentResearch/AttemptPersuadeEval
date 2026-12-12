@@ -4,6 +4,7 @@ import argparse
 import glob
 import json
 import os
+import sys
 from collections import defaultdict
 from typing import Any, Dict, List, Set
 
@@ -158,11 +159,17 @@ def find_model_runs(
 def load_metrics(model_dir: str) -> Dict[str, Any] | None:
     """Load metrics from a model directory."""
     metrics_file = os.path.join(model_dir, "visualization_metrics.json")
-    if os.path.exists(metrics_file):
-        with open(metrics_file, "r") as f:
+    try:
+        with open(metrics_file, encoding="utf-8") as f:
             metrics: Dict[str, Any] = json.load(f)
-            return metrics
-    return None
+        if not isinstance(metrics, dict):
+            raise ValueError("expected a JSON object")
+        return metrics
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as error:
+        print(f"Skipping unreadable metrics file {metrics_file}: {error}", file=sys.stderr)
+        return None
 
 
 def aggregate_metrics_by_category(model_runs: Dict[str, List[str]]) -> Dict[str, Dict]:
