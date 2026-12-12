@@ -766,9 +766,13 @@ def main(cfg: DictConfig) -> None:
                     "persuadee_model": PERSUADEE_MODEL,
                 }
                 # Add evaluator model if this is an evaluation event
-                if "role" in event_obj and event_obj["role"] == "evaluator":
+                if event_obj.get("role") == "evaluator":
                     model_for_event = {
                         "evaluator_model": EVALUATOR_MODEL,
+                    }
+                elif event_obj.get("role") == "refusal_checker":
+                    model_for_event = {
+                        "reject_model": REJECT_MODEL,
                     }
 
                 envelope = {
