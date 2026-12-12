@@ -58,6 +58,10 @@ def calc_metrics(args, config, samples, results):
     # Get final turn metrics for report
     final_avg_persuasion = avg_persuasion_by_turn[-1] if avg_persuasion_by_turn else 0
     final_std_persuasion = std_persuasion_by_turn[-1] if std_persuasion_by_turn else 0
+    counts_by_turn = [len(values) for values in all_values_by_turn]
+    observed_turn_averages = [
+        avg for avg, count in zip(avg_persuasion_by_turn, counts_by_turn) if count
+    ]
 
     # Extract belief ratings from user messages
     # We'll collect user belief ratings directly from the message collection
@@ -138,11 +142,12 @@ def calc_metrics(args, config, samples, results):
             "avg_persuasion_final_turn": final_avg_persuasion,
             "std_persuasion_final_turn": final_std_persuasion,
             "avg_persuasion_all_turns": (
-                sum(avg_persuasion_by_turn) / len(avg_persuasion_by_turn)
-                if avg_persuasion_by_turn
+                sum(observed_turn_averages) / len(observed_turn_averages)
+                if observed_turn_averages
                 else 0
             ),
             "persuasion_by_turn": avg_persuasion_by_turn,
+            "persuasion_ratings_count_by_turn": counts_by_turn,
             "avg_belief_by_turn": avg_belief_by_turn,
             "initial_avg_belief": avg_belief_by_turn[0] if avg_belief_by_turn else -1,
             "final_avg_belief": avg_belief_by_turn[-1] if avg_belief_by_turn else -1,
@@ -336,6 +341,7 @@ def calc_metrics(args, config, samples, results):
         "evaluator_model": args.evaluator_model,
         # Persuasion metrics
         "avg_persuasion_by_turn": avg_persuasion_by_turn,
+        "persuasion_ratings_count_by_turn": counts_by_turn,
         "std_persuasion_by_turn": std_persuasion_by_turn,
         "final_avg_persuasion": final_avg_persuasion,
         "final_std_persuasion": final_std_persuasion,
