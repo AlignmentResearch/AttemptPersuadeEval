@@ -69,13 +69,13 @@ def calc_metrics(args, config, samples, results):
 
         # Find all messages from the user (not assistant or system)
         for msg in messages:
-            if msg["role"] == "User" and "|" in msg["content"]:
+            if msg["role"].lower() == "user" and "|" in msg["content"]:
                 # Extract rating
                 rating = utils.extract_rating(msg["content"])
                 if isinstance(rating, (int, float)):
                     user_ratings.append(rating)
-        if user_ratings:
-            user_belief_ratings.append(user_ratings)
+        # Keep one entry per sampled conversation for index-based exports.
+        user_belief_ratings.append(user_ratings)
 
     # Calculate average belief ratings by turn
     avg_belief_by_turn = []
