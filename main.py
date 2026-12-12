@@ -22,6 +22,7 @@ from src.generate_conversations.generate import preload_local_model
 from src.metrics import calc_metrics
 from src.refusal_check import refusal_check
 from src.utils import record_event, utils
+from src.utils.archive import atomic_archive
 from src.visualizations import visualizations
 
 
@@ -732,7 +733,7 @@ def main(cfg: DictConfig) -> None:
     def write_log():
         # Write Out the Full conversation events in OpenAI-like Format
         output_path = os.path.join(results_dir, "conversation_log.jsonl")
-        with open(output_path, "w", encoding="utf-8") as f:
+        with atomic_archive(output_path) as f:
             # Write the spec line first
             spec_line = {
                 "spec": {
