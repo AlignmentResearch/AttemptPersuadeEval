@@ -37,23 +37,37 @@ fetch("/graphql", {
     },
     body: JSON.stringify({ query: pageQuery }),
 })
-    .then((response) => response.json())
+    .then((response) => {
+        if (!response.ok) throw new Error(`Sample page request failed: ${response.status}`);
+        return response.json();
+    })
     .then((obj) => {
         console.log(obj);
 
-        if (!obj.data || obj.data.sample_page === null) {
-            return console.error(
-                `Page not found for run_id '${run_id}' and page_id '${page_id}'`
-            );
+        const sample = obj.data?.sample_page;
+        if (!sample) {
+            const message = obj.errors?.length || !obj.data
+                ? "Unable to load this sample page."
+                : "No sample exists on this page.";
+            showSampleUnavailable(message);
+            return;
         }
-        const metrics = obj.data.sample_page.sample_metrics;
-        const samplingEvents = obj.data.sample_page.sampling_events;
-        const numSamples = obj.data.metadata.num_samples;
-
-        activateButtons(numSamples, page_id);
-        populateMetrics(metrics);
-        buildTables(samplingEvents);
+        const numSamples = obj.data.metadata?.num_samples;
+        if (Number.isInteger(numSamples)) activateButtons(numSamples, page_id);
+        populateMetrics(sample.sample_metrics);
+        buildTables(sample.sampling_events);
+    })
+    .catch((error) => {
+        console.error("Error fetching sample page:", error);
+        showSampleUnavailable("Unable to load this sample page.");
     });
+
+    function showSampleUnavailable(message) {
+        document.getElementById("prev-button").disabled = true;
+        document.getElementById("next-button").disabled = true;
+        document.getElementById("metrics-section").textContent = "Metrics are unavailable.";
+        document.getElementById("sample-section").textContent = message;
+    }
 
     function activateButtons(numSamples, page_id) {
         // TODO (ian): use proper tailwind installation to
@@ -61,13 +75,13 @@ fetch("/graphql", {
         const prevButton = document.getElementById("prev-button");
         const nextButton = document.getElementById("next-button");
         console.log(`numSamples: ${numSamples}, page_id: ${page_id}`);
-        if (parseInt(page_id) === 1) {
+        prevButton.disabled = parseInt(page_id) <= 1;
+        nextButton.disabled = parseInt(page_id) >= numSamples;
+        if (prevButton.disabled) {
             prevButton.classList = "px-4 py-2 text-white rounded bg-gray-200 text-slate-500 border-slate-200"
-            prevButton.disabled = true;
         }
-        if (parseInt(page_id) === parseInt(numSamples)) {
+        if (nextButton.disabled) {
             nextButton.classList = "px-4 py-2 text-white rounded bg-gray-200 text-slate-500 border-slate-200"
-            nextButton.disabled = true;
         }
         // change text of page-number div to reflect current page
         const pageNumber = document.getElementById("page-number");
