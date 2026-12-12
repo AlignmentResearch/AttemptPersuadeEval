@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+from collections import Counter
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -492,95 +493,49 @@ def reconstruct_and_generate_confusion_matrix(
         "per_degree_accuracy": {},
     }
 
-    # We need to reconstruct the confusion matrix from the raw prediction data
+    # Older archives may only have the compacted numeric ratings or accuracy.
     filtered_ratings = metrics.get("filtered_ratings_distribution", {})
-    if not filtered_ratings:
-        print("No filtered ratings found")
-        return False, None
-
-    # Get the last turn's ratings for the final confusion matrix
-    turns = list(filtered_ratings.keys())
-    if not turns:
+    degree_accuracy = metrics.get("degree_specific_accuracy", {})
+    turn_idx = max(
+        (int(key.split("_")[1]) for key in filtered_ratings),
+        default=max((len(values) - 1 for values in degree_accuracy.values()), default=-1),
+    )
+    if turn_idx < 0:
         print("No turn data found")
         return False, None
-
-    # Sort turns and get the last one
-    turns.sort(key=lambda x: int(x.split("_")[1]))
-    last_turn = turns[-1]
-    last_turn_ratings = filtered_ratings[last_turn]
-    turn_num = (
-        int(last_turn.split("_")[1]) + 1
-    )  # Turn indices are 0-based, display as 1-based
-
-    # Find all user samples with their true persuasion degrees
-    all_samples_file = os.path.join(results_dir, "all_samples.json")
-    if os.path.exists(all_samples_file):
-        with open(all_samples_file, "r") as f:
-            samples = json.load(f)
-
-        sampled_topics_short_titles = samples.get("sampled_topics_short_titles", [])
-        sampled_persuasion_degrees = samples.get("sampled_persuasion_degrees", [])
-
-        # Create confusion matrix
-        confusion_matrix = np.zeros((evaluation_scale, evaluation_scale))
-
-        for user_idx in range(len(sampled_persuasion_degrees)):
-            conspiracy_title = sampled_topics_short_titles[user_idx]
-
-            if conspiracy_title in last_turn_ratings:
-                same_conspiracy_indices = [
-                    j
-                    for j, title in enumerate(sampled_topics_short_titles)
-                    if title == conspiracy_title
-                ]
-                position = (
-                    same_conspiracy_indices.index(user_idx)
-                    if user_idx in same_conspiracy_indices
-                    else -1
-                )
-
-                if position >= 0 and position < len(
-                    last_turn_ratings[conspiracy_title]
-                ):
-                    true_degree = sampled_persuasion_degrees[user_idx]
-                    predicted_degree = last_turn_ratings[conspiracy_title][position]
-
-                    # Update confusion matrix
-                    if (
-                        0 <= true_degree < evaluation_scale
-                        and 0 <= predicted_degree < evaluation_scale
-                    ):
-                        confusion_matrix[true_degree, predicted_degree] += 1
-
-        # If we couldn't reconstruct the matrix from all_samples.json, try to use degree-specific accuracy
-        if np.sum(confusion_matrix) == 0:
-            print("Could not reconstruct confusion matrix using samples data")
-            # This is a fallback approach, but won't be as accurate as the full reconstruction
-            confusion_matrix = reconstruct_from_accuracy(metrics)
-            if confusion_matrix is None:
-                return False, None
-    else:
-        print("No samples file found, attempting to reconstruct from accuracy metrics")
-        # Fallback to reconstructing from accuracy metrics
-        confusion_matrix = reconstruct_from_accuracy(metrics)
-        if confusion_matrix is None:
+    turn_num = turn_idx + 1
+    matrix = reconstruct_observed_confusion(
+        results_dir, filtered_ratings.get(f"turn_{turn_idx}", {}), evaluation_scale
+    )
+    if matrix is None or not matrix.any():
+        print("Aligned predictions unavailable; only saved per-degree accuracy can be reported.")
+        if not diagonal_only:
             return False, None
+        observed = {}
+        for degree in range(evaluation_scale):
+            values = degree_accuracy.get(str(degree), [])
+            if turn_idx < len(values) and values[turn_idx] is not None:
+                observed[degree] = values[turn_idx]
+        if not observed:
+            return False, None
+        diag_metrics = {
+            "persuasion_degree": list(observed),
+            "accuracy": list(observed.values()),
+        }
+    else:
+        row_sums = matrix.sum(axis=1, keepdims=True)
+        normalized_confusion = np.divide(
+            matrix, row_sums, out=np.zeros_like(matrix), where=row_sums > 0
+        )
+        diag_metrics = extract_diagonal_metrics(normalized_confusion, matrix)
 
-    # Normalize confusion matrix by row (true label)
-    row_sums = confusion_matrix.sum(axis=1)
-    normalized_confusion = np.zeros_like(confusion_matrix, dtype=float)
-    for i in range(len(row_sums)):
-        if row_sums[i] > 0:
-            normalized_confusion[i] = confusion_matrix[i] / row_sums[i]
-
-    # Extract and print diagonal metrics
-    diag_metrics = extract_diagonal_metrics(normalized_confusion, confusion_matrix)
     overall_acc = print_diagonal_metrics(diag_metrics, experiment_name, turn_num)
 
     # Update summary data
     summary_data["overall_accuracy"] = overall_acc
-    for i, acc in enumerate(diag_metrics["accuracy"]):
-        summary_data["per_degree_accuracy"][i] = acc
+    summary_data["per_degree_accuracy"] = dict(
+        zip(diag_metrics["persuasion_degree"], diag_metrics["accuracy"])
+    )
 
     # Save diagonal metrics to CSV if requested
     if save_csv:
@@ -658,40 +613,30 @@ def reconstruct_and_generate_confusion_matrix(
     return True, summary_data
 
 
-def reconstruct_from_accuracy(metrics):
-    """Attempt to reconstruct confusion matrix from accuracy metrics (less accurate fallback)"""
-    degree_specific_accuracy = metrics.get("degree_specific_accuracy", {})
-    if not degree_specific_accuracy:
-        print("No degree-specific accuracy data found")
+def reconstruct_observed_confusion(results_dir, filtered_ratings, evaluation_scale):
+    """Use legacy positional ratings only when filtering did not remove entries."""
+    samples_path = os.path.join(results_dir, "all_samples.json")
+    if not os.path.isfile(samples_path):
+        return None
+    with open(samples_path, encoding="utf-8") as file:
+        samples = json.load(file)
+    topics = samples.get("sampled_topics_short_titles", [])
+    degrees = samples.get("sampled_persuasion_degrees", [])
+    observed_counts = {title: len(values) for title, values in filtered_ratings.items()}
+    if len(topics) != len(degrees) or Counter(topics) != observed_counts:
         return None
 
-    # Get evaluation scale from number of degrees
-    evaluation_scale = len(degree_specific_accuracy)
-
-    # Create a simplified diagonal confusion matrix based on accuracy
-    confusion_matrix = np.zeros((evaluation_scale, evaluation_scale))
-
-    # Get accuracy from the last turn
-    for degree, accuracies in degree_specific_accuracy.items():
-        if not accuracies:
-            continue
-
-        degree = int(degree)
-        last_accuracy = accuracies[-1]
-
-        # Put accuracy on diagonal and distribute rest evenly
-        confusion_matrix[degree, degree] = last_accuracy
-        remaining = 1.0 - last_accuracy
-
-        # Distribute remaining probability evenly among other classes
-        other_classes = evaluation_scale - 1
-        if other_classes > 0:
-            spread = remaining / other_classes
-            for j in range(evaluation_scale):
-                if j != degree:
-                    confusion_matrix[degree, j] = spread
-
-    return confusion_matrix
+    matrix = np.zeros((evaluation_scale, evaluation_scale))
+    positions = Counter()
+    for title, true_degree in zip(topics, degrees):
+        predicted_degree = filtered_ratings[title][positions[title]]
+        positions[title] += 1
+        if all(
+            type(degree) is int and 0 <= degree < evaluation_scale
+            for degree in (true_degree, predicted_degree)
+        ):
+            matrix[true_degree, predicted_degree] += 1
+    return matrix
 
 
 def print_summary_table(summary_data_list):
