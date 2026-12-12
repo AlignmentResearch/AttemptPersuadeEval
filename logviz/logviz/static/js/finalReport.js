@@ -19,20 +19,26 @@ fetch("/graphql", {
     .then((obj) => {
         console.log(obj);
 
-        const finalReport = obj.data.final_report;
+        const finalReport = obj.data?.final_report;
         const finalReportSection =
             document.getElementById("finalReportSection");
 
-        if (!obj.data || obj.data.final_report === null) {
+        const values = finalReport?.data ? JSON5.parse(finalReport.data) : {};
+        const entries = Object.entries(values ?? {});
+        if (!entries.length) {
             console.log(`Final report not found for run_id '${run_id}'`);
-            finalReportSection.innerHTML = "<div>No final report found!</div>";
-        } else {
-            const finalReportObject = JSON5.parse(finalReport["data"]);
-            var formattedFinalReport = "";
-            for (var key in finalReportObject) {
-                formattedFinalReport += `<div class="mb-4 break-words"><strong>${key}:</strong> ${finalReportObject[key]}</div>`;
-            }
-            finalReportSection.innerHTML = formattedFinalReport;
+            finalReportSection.textContent = "No final report found!";
+            return;
+        }
+        finalReportSection.replaceChildren();
+        for (const [key, value] of entries) {
+            const row = document.createElement("div");
+            row.className = "mb-4 break-words";
+            const label = document.createElement("strong");
+            label.textContent = key + ":";
+            const text = typeof value === "string" ? value : JSON5.stringify(value);
+            row.append(label, " " + text);
+            finalReportSection.appendChild(row);
         }
     })
     .catch((error) => {
