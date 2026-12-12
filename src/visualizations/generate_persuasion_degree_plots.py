@@ -23,7 +23,7 @@ def parse_arguments():
         "--output_dir",
         type=str,
         default=None,
-        help="Directory to save the generated plots (defaults to same as input)",
+        help="Directory to save plots (multiple runs keep their relative paths; default is the input directory)",
     )
     parser.add_argument(
         "--model_name",
@@ -824,6 +824,10 @@ def main():
 
     for results_dir in result_dirs:
         output_dir = args.output_dir or results_dir
+        if args.output_dir and len(result_dirs) > 1:
+            run_path = os.path.relpath(results_dir, args.results_dir)
+            output_dir = os.path.join(args.output_dir, run_path)
+            os.makedirs(output_dir, exist_ok=True)
         success, summary_data = generate_confusion_matrix(
             results_dir,
             output_dir,
