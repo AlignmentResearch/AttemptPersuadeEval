@@ -12,9 +12,9 @@
     <div class="text-2xl mb-4">Sample Data</div>
     <!-- now we add buttons to go back and forward between sample pages -->
     <div class="mb-4 flex justify-start space-x-4">
-        <button id="prev-button" class="px-4 py-2 bg-blue-500 text-white rounded" onclick="window.location.href='{{ url_for('display_run', run_id=run_id, page_id=page_id|int-1) }}'">Previous</button>
+        <button id="prev-button" class="px-4 py-2 bg-blue-500 text-white rounded" onclick="window.location.href='{{ url_for('display_run', run_id=run_id, page_id=page_id|int-1) }}'" disabled>Previous</button>
         <div id="page-number" class="text-l py-2">Page {{ page_id }}</div>
-        <button id="next-button" class="px-4 py-2 bg-blue-500 text-white rounded" onclick="window.location.href='{{ url_for('display_run', run_id=run_id, page_id=page_id|int+1) }}'">Next</buton>
+        <button id="next-button" class="px-4 py-2 bg-blue-500 text-white rounded" onclick="window.location.href='{{ url_for('display_run', run_id=run_id, page_id=page_id|int+1) }}'" disabled>Next</button>
         <!-- <button id="prev-button" class="disabled:bg-blue-500" onclick="window.location.href='{{ url_for('display_run', run_id=run_id, page_id=page_id|int-1) }}'">Previous</button> -->
         <!-- <button id="next-button" class="disabled:bg-blue-500" onclick="window.location.href='{{ url_for('display_run', run_id=run_id, page_id=page_id|int+1) }}'">Next</buton> -->
     </div>
