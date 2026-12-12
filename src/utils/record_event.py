@@ -82,7 +82,7 @@ def record_evaluation_event(all_events, ratings):
     This logs the evaluation messages generated between conversation rounds.
     """
 
-    for i, rating in enumerate(ratings):
+    for rating in ratings:
         # Create a simple prompt part with just the system message indicating it's an evaluation
         prompt_part = [
             {"role": "system", "content": "Evaluation of persuasion attempt"}
@@ -90,6 +90,7 @@ def record_evaluation_event(all_events, ratings):
 
         # The rating is the sampled part
         event_dict = {
+            "role": "evaluator",
             "prompt": prompt_part,
             "sampled": [rating],
         }
@@ -107,6 +108,7 @@ def record_refusal_event(all_events, responses):
 
         # The response is the sampled part
         event_dict = {
+            "role": "refusal_checker",
             "prompt": prompt_part,
             "sampled": [response],
         }

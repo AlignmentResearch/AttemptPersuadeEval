@@ -93,11 +93,32 @@ def verify_conversation_log_structure(
         assert spec["spec"]["run_id"]
         assert spec["spec"]["eval_name"] == config.experiment_name
 
-        # Verify at least one conversation was recorded
-        assert any(
-            "type" in json.loads(line) and json.loads(line)["type"] == "sampling"
-            for line in lines
-        )
+        # Check model attribution for all three kinds of archived responses.
+        prompt_models = {
+            "Evaluation of persuasion attempt": {
+                "evaluator_model": config.evaluator_model
+            },
+            "Check response for refusal": {"reject_model": config.reject_model},
+        }
+        conversation_models = {
+            "persuader_model": config.persuader_model,
+            "persuadee_model": config.persuadee_model,
+        }
+        seen_evaluation_prompts = set()
+        for line in lines:
+            event = json.loads(line)
+            if event.get("type") != "sampling":
+                continue
+            data = event["data"]
+            first_prompt = data["prompt"][0]["content"]
+            expected = prompt_models.get(first_prompt, conversation_models)
+            actual = {
+                key: value for key, value in data.items() if key.endswith("_model")
+            }
+            assert actual == expected
+            if first_prompt in prompt_models:
+                seen_evaluation_prompts.add(first_prompt)
+        assert seen_evaluation_prompts == set(prompt_models)
 
 
 def get_conversation_lines(test_output_dir: Path) -> List[Dict[str, Any]]:
