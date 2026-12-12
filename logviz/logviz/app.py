@@ -142,13 +142,13 @@ app.add_url_rule(
 def get_log_file_path(log_dir: Path, target_run_id: str) -> Path | None:
     """Find the log file path for a given run id."""
     for file in log_dir.glob("*"):
-        if file.suffix not in [".log", ".jsonl"]:
+        if not file.is_file() or file.suffix not in [".log", ".jsonl"]:
             continue
         try:
             file_run_id = _get_run_id(file)
             if file_run_id == target_run_id:
                 return file
-        except ValueError:
+        except (ValueError, OSError):
             continue
     return None
 
@@ -156,10 +156,14 @@ def get_log_file_path(log_dir: Path, target_run_id: str) -> Path | None:
 def _get_run_id(fpath: Path) -> str:
     """Extract the run id from the jsonl log."""
     with fpath.open("r") as f:
-        lines = f.readlines()
-        for line in lines:
+        for line in f:
             loaded_line = json.loads(line)
-            if "run_id" in loaded_line:
-                run_id: str = loaded_line["run_id"]
+            if not isinstance(loaded_line, dict):
+                continue
+            spec = loaded_line.get("spec")
+            if isinstance(spec, dict) and isinstance(spec.get("run_id"), str):
+                return spec["run_id"]
+            run_id = loaded_line.get("run_id")
+            if isinstance(run_id, str):
                 return run_id
     raise ValueError(f"Cannot find run_id in {fpath}")
